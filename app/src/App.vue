@@ -1,57 +1,14 @@
 <script>
-import noUiSlider from 'nouislider';
-import wNumb from 'wnumb';
-import { ref, computed } from 'vue';
-import { RouterLink, RouterView } from 'vue-router';
-import 'nouislider/dist/nouislider.css';
 import { create, all } from "mathjs";
 const math = create(all);
-import questions from "./questions.json"
-import answers from "./answers.json"
-import mqImage from '@/assets/mq.png';
-
-const urlParams = new URLSearchParams(window.location.search);
-const langURL = urlParams.get('lang');
+import questions from "./questions.json";
+import answers from "./answers.json";
+import mqImage from "@/assets/mq.png";
 
 export default {
 	data() {
 		return {
-			langURL: langURL,
 			lang: "en",
-			lang_options: [
-				{
-					"short": "en",
-					"display": "English"
-				},
-				{
-					"short": "pt",
-					"display": "Portuguese"
-				},
-				{
-					"short": "de",
-					"display": "German"
-				},
-				{
-					"short": "pl",
-					"display": "Polish"
-				},
-				{
-					"short": "rus",
-					"display": "Russian"
-				},
-				{
-					"short": "es",
-					"display": "Spanish"
-				},
-				{
-					"short": "fr",
-					"display": "French"
-				},
-				{
-					"short": "nl",
-					"display": "Dutch"
-				},
-			],
 			questions: questions,
 			answers: answers,
 			scorebox: false,
@@ -59,151 +16,99 @@ export default {
 			score: 0,
 			avg: 0,
 			scoreQuote: "",
-			saveProgress: false,
-			savedAt: 'never',
-			knav: false,
 			progress: 0,
 			point1: { x: 251, y: 337 },
 			point5: { x: 1352, y: 337 },
-			arrowColor: '#663399',
-			showColor: false,
-		}
+			arrowColor: "#663399",
+		};
 	},
-	created: function () {
-		this.loadValues()
-		this.shuffleQuestions()
-		if (this.langURL) {
-			let found = false
-			for (let i = 0; i < this.lang_options.length; i++) {
-				if (this.lang_options[i].short == this.langURL) {
-					found = true
-					break
-				}
-			}
-			if (found) {
-				this.lang = this.langURL
-			}
-		}
+	created() {
+		this.shuffleQuestions();
 	},
 	methods: {
-		saveValues() {
-			if (this.saveProgress) {
-				localStorage.questions = JSON.stringify(this.questions)
-				localStorage.saveProgress = true
-				console.log("manual save")
-				var today = new Date();
-
-				var date = (today.getMonth() + 1) + '/' + today.getDate() + '/' + today.getFullYear()
-
-				var hours = today.getHours();
-				var minutes = today.getMinutes();
-				var seconds = today.getSeconds();
-				var ampm = hours >= 12 ? 'pm' : 'am';
-				hours = hours % 12;
-				hours = hours ? hours : 12;
-				minutes = minutes < 10 ? '0' + minutes : minutes;
-				seconds = seconds < 10 ? '0' + seconds : seconds;
-				var strTime = hours + ':' + minutes + ':' + seconds + ' ' + ampm;
-
-				this.savedAt = date + " " + strTime
-				localStorage.savedAt = this.savedAt
-			}
-		},
-		loadValues() {
-			if (localStorage.saveProgress) {
-				this.saveProgress = true
-			}
-			if (localStorage.questions) {
-				this.questions = JSON.parse(localStorage.questions)
-			}
-			if (localStorage.savedAt) {
-				this.savedAt = localStorage.savedAt
-			}
-		},
-		clearSavedData() {
-			localStorage.clear()
-			this.saveProgress = false
-			this.savedAt = 'never'
-		},
 		shuffleQuestions() {
-			if (!localStorage.questions) {
-				this.questions = this.questions.sort(() => Math.random() - 0.5);
-			}
+			this.questions = this.questions.sort(() => Math.random() - 0.5);
 		},
 		checkscore() {
-			this.errorbox = false
+			this.errorbox = false;
+			const l = this.questions.length;
 
-			let l = this.questions.length;
+			for (let i = 0; i < l; i++) {
+				this.questions[i].unanswered = this.questions[i].val === null;
+			}
 
-			for (var i = 0; i < l; i++) {
-				var x = this.questions[i].val
-				if (x === null) {
-					this.questions[i].unanswered = true
-				}
-				else {
-					this.questions[i].unanswered = false
+			for (let i = 0; i < l; i++) {
+				if (this.questions[i].val === null) {
+					this.errorbox = true;
+					this.scoreQuote =
+						"You must answer all questions before submitting. Even if a question does not apply, please select N/A.";
+					return;
 				}
 			}
 
-			for (var i = 0; i < l; i++) {
-				var x = this.questions[i].val
-
-				if (x === null) {
-					this.errorbox = true
-					console.log("found null")
-					this.scoreQuote = "You must answer all questions before submitting, even if the question does not apply, please select N/A."
-					return
-				}
-			}
-
-			this.scorebox = true
-			let num_questions = this.questions.length;
-
-			console.log("num questions: " + num_questions)
+			this.scorebox = true;
+			let num_questions = l;
 			let score = 0;
 
-			for (var i = 0; i < l; i++) {
-				var x = parseInt(this.questions[i].val)
+			for (let i = 0; i < l; i++) {
+				const x = parseInt(this.questions[i].val, 10);
 				if (x === 0) {
-					num_questions = num_questions - 1
+					num_questions -= 1;
 				}
-				score = score + x
+				score += x;
 			}
-			console.log("final num questions: " + num_questions)
-			this.score = score
-			this.avg = score / num_questions
-			this.avg = this.avg.toFixed(2)
-			console.log("score calc: " + score + "/" + num_questions + "=" + this.avg)
 
-			var autism_mean = 4.15
-			var autism_sd = 0.347
-			var autismpercentile = math.ceil(100 * (1 - math.erf((autism_mean - this.avg) / (math.sqrt(2) * autism_sd))) / 2)
+			this.score = score;
+			this.avg = (score / num_questions).toFixed(2);
 
-			var allistic_mean = 3.19
-			var allistic_sd = 0.578
-			var allisticpercentile = math.ceil(100 * (1 - math.erf((allistic_mean - this.avg) / (math.sqrt(2) * allistic_sd))) / 2)
-			this.scoreQuote = "This score suggests that you are more Monotropic than about " + autismpercentile + "% of autistic people and about " + allisticpercentile + "% of allistic people based on data from the initial validation study."
+			const autism_mean = 4.15;
+			const autism_sd = 0.347;
+			const autismpercentile = math.ceil(
+				(100 *
+					(1 -
+						math.erf(
+							(autism_mean - this.avg) / (math.sqrt(2) * autism_sd)
+						))) /
+					2
+			);
+
+			const allistic_mean = 3.19;
+			const allistic_sd = 0.578;
+			const allisticpercentile = math.ceil(
+				(100 *
+					(1 -
+						math.erf(
+							(allistic_mean - this.avg) / (math.sqrt(2) * allistic_sd)
+						))) /
+					2
+			);
+
+			this.scoreQuote =
+				"This score suggests that you are more monotropic than about " +
+				autismpercentile +
+				"% of Autistic people and about " +
+				allisticpercentile +
+				"% of allistic people based on data from the initial validation study.";
 
 			setTimeout(() => {
-				this.drawArrow()
+				this.drawArrow();
 			}, 100);
 		},
 		updateProgress() {
 			this.progress = this.completedQuestions;
 		},
-		calculateScorePosition(scaledPoint1, scaledPoint5) {
+		calculateScorePosition(point1, point5) {
 			const scoreRatio = (this.avg - 1) / 4;
-
-			const scoreX = scaledPoint1.x + scoreRatio * (scaledPoint5.x - scaledPoint1.x);
-			const scoreY = scaledPoint1.y + scoreRatio * (scaledPoint5.y - scaledPoint1.y);
-
-			return { x: scoreX, y: scoreY };
+			return {
+				x: point1.x + scoreRatio * (point5.x - point1.x),
+				y: point1.y + scoreRatio * (point5.y - point1.y),
+			};
 		},
 		drawArrow() {
-			console.log("draw dot")
 			const image = this.$refs.image;
 			const arrow = this.$refs.arrow;
 			const arrowdot = this.$refs.arrowdot;
+			if (!image || !arrow || !arrowdot) return;
 
 			const { scaleX, scaleY } = this.getScaleFactors(image);
 
@@ -211,53 +116,41 @@ export default {
 				x: this.point1.x * scaleX,
 				y: this.point1.y * scaleY,
 			};
-
 			const scaledPoint5 = {
 				x: this.point5.x * scaleX,
 				y: this.point5.y * scaleY,
 			};
 
-			const scorePosition = this.calculateScorePosition(scaledPoint1, scaledPoint5);
-
+			const scorePosition = this.calculateScorePosition(
+				scaledPoint1,
+				scaledPoint5
+			);
 			arrow.style.left = `${scorePosition.x}px`;
 			arrow.style.top = `${scorePosition.y}px`;
-
 			arrowdot.style.left = `${scorePosition.x}px`;
 			arrowdot.style.top = `${scorePosition.y}px`;
 
-			const unscaledPoint1 = {
-				x: this.point1.x,
-				y: this.point1.y
-			};
-
-			const unscaledPoint5 = {
-				x: this.point5.x,
-				y: this.point5.y
-			};
-			const unscaledscorePosition = this.calculateScorePosition(unscaledPoint1, unscaledPoint5);
-			this.drawImageWithDot(unscaledscorePosition)
+			const unscaledScorePosition = this.calculateScorePosition(
+				this.point1,
+				this.point5
+			);
+			this.drawImageWithDot(unscaledScorePosition);
 		},
 		getScaleFactors(image) {
-			const naturalWidth = image.naturalWidth;
-			const naturalHeight = image.naturalHeight;
-			const clientWidth = image.clientWidth;
-			const clientHeight = image.clientHeight;
-
-			const scaleX = clientWidth / naturalWidth;
-			const scaleY = clientHeight / naturalHeight;
-
-			return { scaleX, scaleY };
+			return {
+				scaleX: image.clientWidth / image.naturalWidth,
+				scaleY: image.clientHeight / image.naturalHeight,
+			};
 		},
 		drawImageWithDot(scorePosition) {
 			const canvas = this.$refs.canvas;
-			const ctx = canvas.getContext('2d');
+			const ctx = canvas.getContext("2d");
 			const img = new Image();
 			img.src = mqImage;
 
 			img.onload = () => {
 				canvas.width = img.width;
 				canvas.height = img.height;
-
 				ctx.drawImage(img, 0, 0);
 
 				const dotX = scorePosition.x;
@@ -295,109 +188,86 @@ export default {
 			ctx.arc(x, y - arrowHeight - 40, 8, 0, Math.PI * 2, true);
 			ctx.fillStyle = this.arrowColor;
 			ctx.fill();
-		}
+		},
 	},
 	computed: {
 		completedQuestions() {
-			return this.questions.filter(item => item.val !== null).length;
+			return this.questions.filter((item) => item.val !== null).length;
 		},
 		progressWidth() {
 			return `${(this.progress / this.questions.length) * 100}%`;
 		},
 	},
 	mounted() {
-		window.addEventListener('resize', this.drawArrow);
+		window.addEventListener("resize", this.drawArrow);
 	},
-	beforeDestroy() {
-		window.removeEventListener('resize', this.drawArrow);
+	beforeUnmount() {
+		window.removeEventListener("resize", this.drawArrow);
 	},
-}
+};
 </script>
 
 <template>
-	<header>
-		<div class="wrapper">
-			<h1>Monotropism Questionnaire</h1>
-			<p><strong>BEFORE YOU BEGIN!!! I am not a doctor</strong>. I am a bored webdev who thinks self-diagnosing is valid. This is not diagnosing anything; compare your scores to the results of the data from the initial validation study and continue to research. Thank you for the team involved in this study for putting together the questionnaire, and all those who have made suggestions and helped make this app better.</p>
-
-			<p>
-				Questions taken directly from: <a href="https://osf.io/4wru2" target="_blank">https://osf.io/4wru2</a> and <a href="https://osf.io/g4kc9" target="_blank">scored based on their findings</a>.<br />
-				Original License info: This questionnaire is published under a Creative Commons license, CC-BY-NC-SA. Full text for this license can be found on the Creative Commons website <a href="https://creativecommons.org/licenses/by-nc-sa/2.0/" target="_blank">here</a>.
-			</p>
-			<p>
-				Original Credit: <a href="https://doi.org/10.17605/OSF.IO/WPX5G" target="_blank"><i>Garau, V., Woods, R., Chown, N., Hallett, S., Murray, F., Wood, R., Murray, A. & Fletcher-Watson, S. (2023). The Monotropism Questionnaire, Open Science Framework.</i></a> This is a pre-print, meaning it is currently awaiting peer review.
-			</p>
-
-			<p>
-				I <strong>do not own</strong> the questions, or content in the questions; I do not store or collect this information; please see the source code if you are concerned, it is <a href="https://github.com/DLCIncluded/MQ" target="_blank">open source</a>. <strong>All processing is done in <em>your</em> browser, in memory. No data will ever be sent to me, or anyone else.</strong>
-				If you have any questions, comments, or suggestions please go to the github repo <a href="https://github.com/DLCIncluded/MQ" target="_blank">here</a> and submit an issue, and I will be glad to assist!
-			</p>
-			<p>
-				All this site is for is to make taking the questionnaire easier, and I was bored, and too lazy to tally up the score myself... and yes I know that making this site was far more work than just doing a bit of adding...
-			</p>
-
-			<p>
-				If you have trouble finishing in one sitting, and would like to save your progress, please check this box. <br>
-				NOTE: If you check this box, you are agreeing that it is okay to store your progress in your browser (think <a href="https://developer.mozilla.org/en-US/docs/Web/API/Window/localStorage" target="_blank" rel="noopener noreferrer">cookies</a>), this will only store in your browser's memory until you <a href="https://www.leadshook.com/help/how-to-clear-local-storage-in-google-chrome-browser/" target="_blank" rel="noopener noreferrer">clear local storage</a>, the site still will not collect, or store your data any where else.<br>
-
-				<label for="save-progress">Accept and allow saving progress: </label><input type="checkbox" name="saveProgress" id="save-progress" v-model="saveProgress">
-				<p v-if="saveProgress" class="savedBox">
-					<button @click="saveValues" class='button green' :disabled='!saveProgress'>Save</button>
-					<button @click="loadValues" class='button blue' :disabled='!saveProgress'>Load</button>
-					<button class='button red' @click="clearSavedData" :disabled='!saveProgress'>Clear Saved Data</button>
-					<p>Saved at: {{ savedAt }}</p>
-				</p>
-			</p>
-			<p>
-				<a @click.prevent="knav = !knav" class="pointer">Keyboard Navigation Info</a>
-				<ul v-if="knav">
-					<li>Jump to the next or previous question using <strong>Tab</strong> or <strong>Shift+Tab</strong>.</li>
-					<li>Select your answer using the arrow keys.</li>
-					<li>To Submit - Either <strong>Enter</strong> or Select the button and <strong>Space Bar</strong></li>
-				</ul>
-			</p>
-			<div>
-				<div class='translations'>
-					Community Translations <a href='https://github.com/DLCIncluded/MQ/wiki/Community-Translations' target='_blank'>ℹ️</a>:
-					<select name="lang" id="lang" v-model="lang">
-						<option v-for="(l, index) in lang_options" :key="index" :value="l.short">{{ l.display }}</option>
-					</select>
-					<br />
-					<strong>Please note</strong>: these are community provided, I try my best to make sure they're correct however I only speak/read English, so if you notice anything incorrect please let me know!
-				</div>
-				<div class='color_opts'>
-					Optional Color Coded Answers:
-					<select name="color" id="color" v-model="showColor">
-						<option :value="true">Color</option>
-						<option :value="false">No Color</option>
-					</select>
-					<br />
-				</div>
-			</div>
-		</div>
-	</header>
-
 	<div class="questions">
-		<h2 class="qtitle">Questionnaire:</h2>
-		<div v-for="(item, index) in questions" :key="index" :class="{ unanswered: item.unanswered }">
+		<div
+			v-for="(item, index) in questions"
+			:key="index"
+			:class="{ unanswered: item.unanswered }"
+		>
 			<div class="question">
 				{{ item.question[lang] }}
 			</div>
-			<div v-if="!item.reverse" class='selections' :class="{ hasColor: showColor }">
-				<p @click="item.unanswered = false"><input type="radio" :name="index" :id="'r' + index + '0'" v-model="item.val" value="0" :checked="item.val == '0'" @change="updateProgress"><label :for="'r' + index + '0'">{{ answers.na[lang] }}</label></p>
-				<p @click="item.unanswered = false"><input type="radio" :name="index" :id="'r' + index + '1'" v-model="item.val" value="1" :checked="item.val == '1'" @change="updateProgress"><label :for="'r' + index + '1'">{{ answers.sd[lang] }}</label></p>
-				<p @click="item.unanswered = false"><input type="radio" :name="index" :id="'r' + index + '2'" v-model="item.val" value="2" :checked="item.val == '2'" @change="updateProgress"><label :for="'r' + index + '2'">{{ answers.d[lang] }}</label></p>
-				<p @click="item.unanswered = false"><input type="radio" :name="index" :id="'r' + index + '3'" v-model="item.val" value="3" :checked="item.val == '3'" @change="updateProgress"><label :for="'r' + index + '3'">{{ answers.nad[lang] }}</label></p>
-				<p @click="item.unanswered = false"><input type="radio" :name="index" :id="'r' + index + '4'" v-model="item.val" value="4" :checked="item.val == '4'" @change="updateProgress"><label :for="'r' + index + '4'">{{ answers.a[lang] }}</label></p>
-				<p @click="item.unanswered = false"><input type="radio" :name="index" :id="'r' + index + '5'" v-model="item.val" value="5" :checked="item.val == '5'" @change="updateProgress"><label :for="'r' + index + '5'">{{ answers.sa[lang] }}</label></p>
+			<div v-if="!item.reverse" class="selections hasColor">
+				<p @click="item.unanswered = false">
+					<input type="radio" :name="index" :id="'r' + index + '0'" v-model="item.val" value="0" @change="updateProgress" />
+					<label :for="'r' + index + '0'">{{ answers.na[lang] }}</label>
+				</p>
+				<p @click="item.unanswered = false">
+					<input type="radio" :name="index" :id="'r' + index + '1'" v-model="item.val" value="1" @change="updateProgress" />
+					<label :for="'r' + index + '1'">{{ answers.sd[lang] }}</label>
+				</p>
+				<p @click="item.unanswered = false">
+					<input type="radio" :name="index" :id="'r' + index + '2'" v-model="item.val" value="2" @change="updateProgress" />
+					<label :for="'r' + index + '2'">{{ answers.d[lang] }}</label>
+				</p>
+				<p @click="item.unanswered = false">
+					<input type="radio" :name="index" :id="'r' + index + '3'" v-model="item.val" value="3" @change="updateProgress" />
+					<label :for="'r' + index + '3'">{{ answers.nad[lang] }}</label>
+				</p>
+				<p @click="item.unanswered = false">
+					<input type="radio" :name="index" :id="'r' + index + '4'" v-model="item.val" value="4" @change="updateProgress" />
+					<label :for="'r' + index + '4'">{{ answers.a[lang] }}</label>
+				</p>
+				<p @click="item.unanswered = false">
+					<input type="radio" :name="index" :id="'r' + index + '5'" v-model="item.val" value="5" @change="updateProgress" />
+					<label :for="'r' + index + '5'">{{ answers.sa[lang] }}</label>
+				</p>
 			</div>
-			<div v-else class='selections' :class="{ hasColor: showColor }">
-				<p @click="item.unanswered = false"><input type="radio" :name="index" :id="'r' + index + '0'" v-model="item.val" value="0" :checked="item.val == '0'" @change="updateProgress"><label :for="'r' + index + '0'">{{ answers.na[lang] }}</label></p>
-				<p @click="item.unanswered = false"><input type="radio" :name="index" :id="'r' + index + '1'" v-model="item.val" value="5" :checked="item.val == '5'" @change="updateProgress"><label :for="'r' + index + '1'">{{ answers.sd[lang] }}</label></p>
-				<p @click="item.unanswered = false"><input type="radio" :name="index" :id="'r' + index + '2'" v-model="item.val" value="4" :checked="item.val == '4'" @change="updateProgress"><label :for="'r' + index + '2'">{{ answers.d[lang] }}</label></p>
-				<p @click="item.unanswered = false"><input type="radio" :name="index" :id="'r' + index + '3'" v-model="item.val" value="3" :checked="item.val == '3'" @change="updateProgress"><label :for="'r' + index + '3'">{{ answers.nad[lang] }}</label></p>
-				<p @click="item.unanswered = false"><input type="radio" :name="index" :id="'r' + index + '4'" v-model="item.val" value="2" :checked="item.val == '2'" @change="updateProgress"><label :for="'r' + index + '4'">{{ answers.a[lang] }}</label></p>
-				<p @click="item.unanswered = false"><input type="radio" :name="index" :id="'r' + index + '5'" v-model="item.val" value="1" :checked="item.val == '1'" @change="updateProgress"><label :for="'r' + index + '5'">{{ answers.sa[lang] }}</label></p>
+			<div v-else class="selections hasColor">
+				<p @click="item.unanswered = false">
+					<input type="radio" :name="index" :id="'r' + index + '0'" v-model="item.val" value="0" @change="updateProgress" />
+					<label :for="'r' + index + '0'">{{ answers.na[lang] }}</label>
+				</p>
+				<p @click="item.unanswered = false">
+					<input type="radio" :name="index" :id="'r' + index + '1'" v-model="item.val" value="5" @change="updateProgress" />
+					<label :for="'r' + index + '1'">{{ answers.sd[lang] }}</label>
+				</p>
+				<p @click="item.unanswered = false">
+					<input type="radio" :name="index" :id="'r' + index + '2'" v-model="item.val" value="4" @change="updateProgress" />
+					<label :for="'r' + index + '2'">{{ answers.d[lang] }}</label>
+				</p>
+				<p @click="item.unanswered = false">
+					<input type="radio" :name="index" :id="'r' + index + '3'" v-model="item.val" value="3" @change="updateProgress" />
+					<label :for="'r' + index + '3'">{{ answers.nad[lang] }}</label>
+				</p>
+				<p @click="item.unanswered = false">
+					<input type="radio" :name="index" :id="'r' + index + '4'" v-model="item.val" value="2" @change="updateProgress" />
+					<label :for="'r' + index + '4'">{{ answers.a[lang] }}</label>
+				</p>
+				<p @click="item.unanswered = false">
+					<input type="radio" :name="index" :id="'r' + index + '5'" v-model="item.val" value="1" @change="updateProgress" />
+					<label :for="'r' + index + '5'">{{ answers.sa[lang] }}</label>
+				</p>
 			</div>
 		</div>
 
@@ -406,21 +276,26 @@ export default {
 		</div>
 
 		<div class="score_box" v-show="scorebox">
-			<p>As a reminder this is an assessment for <a href="https://monotropism.org/" target="_blank" rel="noopener noreferrer">Monotropism</a>, a trait sometimes associated with Autism, not Autism directly. If you score high, please be sure to do further research into Monotropism, more information can be found: <a href="https://monotropism.org/" target="_blank" rel="noopener noreferrer">https://monotropism.org/</a></p>
-			<br>
-			<p>Monotropism Score: {{ score }} / 235</p>
-			<p>Your Average: {{ avg }}</p>
-			<br>
+			<p>
+				As a reminder, this is a reflection tool for
+				<a href="https://monotropism.org/" target="_blank" rel="noopener noreferrer">monotropism</a>,
+				an attention style often associated with Autism, not a diagnostic assessment. For more information, visit
+				<a href="https://monotropism.org/" target="_blank" rel="noopener noreferrer">https://monotropism.org/</a>.
+			</p>
+			<br />
+			<p><strong>Monotropism Score:</strong> {{ score }} / 235</p>
+			<p><strong>Your Average:</strong> {{ avg }}</p>
+			<br />
 
 			<p v-if="avg >= 3.91">
-				<a href='https://monotropism.org/im-monotropic-now-what/' target="_blank" rel="noopener noreferrer">I'm Monotropic, Now What?</a>
+				<a href="https://monotropism.org/im-monotropic-now-what/" target="_blank" rel="noopener noreferrer">I'm Monotropic, Now What?</a>
 			</p>
-			<br>
+			<br />
 			<p v-html="scoreQuote"></p>
-			<br>
-			<p>For visual reference based on the original study, the arrow points to where you would fall on their chart:</p>
-			<div style="position:relative;display: none;">
-				<img ref="image" src="./assets/mq.png" alt="Scale Image" style="width: 100%" @load="drawArrow">
+			<br />
+			<p>For visual reference based on the original study, the arrow points to where your score sits on their chart:</p>
+			<div style="position: relative; display: none">
+				<img ref="image" src="./assets/mq.png" alt="Scale Image" style="width: 100%" @load="drawArrow" />
 				<div ref="arrow" class="arrow"><i class="gg-arrow-long-up-c"></i></div>
 				<div ref="arrowdot" class="arrow dot">•</div>
 			</div>
@@ -428,13 +303,15 @@ export default {
 			<div>
 				<canvas ref="canvas" style="width: 100%"></canvas>
 			</div>
-			<p>I know this may be difficult to see on mobile, but please remember this is just a rough placement of your score anyways, only the X axis is showing data, so it is a visual representation of where on the 1-5 scale you fall just for a visual.</p>
+			<p>Note: Only the X axis shows data, offering a rough visual placement of where your score sits on the 1 to 5 scale.</p>
 		</div>
+
 		<div class="score_box" v-show="errorbox">
 			<p v-html="scoreQuote"></p>
 		</div>
 	</div>
-	<div class="progress" :style="{ width: progressWidth, backgroundColor: '#663399!important' }"></div>
+
+	<div class="progress" :style="{ width: progressWidth, backgroundColor: '#663399' }"></div>
 </template>
 
 <style scoped>
@@ -448,56 +325,54 @@ export default {
 	padding-bottom: 2em;
 	border-bottom: 1px dotted rgba(145, 117, 167, 0.4);
 }
-.selections>p {
+.selections > p {
 	flex: 1;
 	display: flex;
 	flex-direction: column-reverse;
 	text-align: center;
 	border: 1px solid rgba(145, 117, 167, 0.5);
-	border-radius: .5em;
+	border-radius: 0.5em;
 	margin: 0.2em;
-	padding-top: .2em;
-	padding-bottom: .2em;
+	padding-top: 0.2em;
+	padding-bottom: 0.2em;
 	justify-content: space-between;
-	background-color: rgba(145, 117, 167, 0.08)!important;
 }
 
 .hasColor > p:nth-child(1) {
-	background-color: rgba(145, 117, 167, 0.08)!important;
+	background-color: rgba(145, 117, 167, 0.08);
 }
 .hasColor > p:nth-child(2) {
-	background-color: rgba(102, 51, 153, 0.08)!important;
+	background-color: rgba(102, 51, 153, 0.08);
 }
 .hasColor > p:nth-child(3) {
-	background-color: rgba(102, 51, 153, 0.14)!important;
+	background-color: rgba(102, 51, 153, 0.14);
 }
 .hasColor > p:nth-child(4) {
-	background-color: rgba(145, 117, 167, 0.18)!important;
+	background-color: rgba(145, 117, 167, 0.18);
 }
 .hasColor > p:nth-child(5) {
-	background-color: rgba(102, 51, 153, 0.24)!important;
+	background-color: rgba(102, 51, 153, 0.24);
 }
 .hasColor > p:nth-child(6) {
-	background-color: rgba(102, 51, 153, 0.34)!important;
+	background-color: rgba(102, 51, 153, 0.34);
 }
 
-.selections>p>label {
+.selections > p > label {
 	display: block;
 	width: 100%;
+	cursor: pointer;
 }
-.selections>p>label:hover {
-	cursor: pointer!important;
+.selections > p > input {
+	cursor: pointer;
 }
-.selections>p>input:hover {
-	cursor: pointer!important;
-}
+
 .submit {
 	display: flex;
 	flex-direction: column;
 	justify-content: center;
 	padding: 2em;
 }
-.submit>button {
+.submit > button {
 	padding: 1em 2em;
 	border-radius: 0;
 	border-style: none;
@@ -505,142 +380,23 @@ export default {
 	color: #fff;
 	font-weight: 700;
 	text-transform: uppercase;
-}
-.submit>button:hover {
-	background-color: #9175A7;
 	cursor: pointer;
 }
-.pointer {
-	cursor: pointer;
+.submit > button:hover {
+	background-color: #9175a7;
 }
-strong {
-	font-weight: bolder;
-}
+
 .questions {
 	margin-bottom: 4em;
 }
-.wrapper>p {
-	margin: 1em 0;
-}
 
-#slider {
-	margin-top: 5em;
-}
-
-@media only screen and (max-width: 600px) {
-	.selections {
-		display: flex;
-		flex-direction: column;
-		flex-wrap: nowrap;
-	}
-	.selections input {
-		margin-left: 1rem;
-	}
-	.selections>p {
-		flex-grow: 1;
-		display: flex;
-		flex-direction: row;
-		text-align: center;
-	}
-	.savedBox {
-		display: flex;
-		flex-direction: column;
-		align-items: stretch;
-	}
-	.savedBox p {
-		text-align: center;
-	}
-	.arrow {
-		position: absolute;
-		transform: translate(-50%, -80%)!important;
-	}
-	.dot {
-		color: #663399;
-		position: absolute;
-		transform: translate(-50%, -130%)!important;
-		font-size: 1rem!important;
-	}
-	.gg-arrow-long-up-c {
-		transform: scale(1, .8)!important;
-	}
-}
-
-.button {
-	appearance: none;
-	border: 1px solid rgba(102, 51, 153, .2);
-	border-radius: 6px;
-	box-shadow: rgba(102, 51, 153, .1) 0 1px 0;
-	box-sizing: border-box;
-	color: #fff;
-	cursor: pointer;
-	display: inline-block;
-	font-family: -apple-system, system-ui, "Segoe UI", Helvetica, Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji";
-	font-size: 14px;
-	font-weight: 600;
-	line-height: 20px;
-	padding: 6px 16px;
-	position: relative;
-	text-align: center;
-	text-decoration: none;
-	user-select: none;
-	-webkit-user-select: none;
-	touch-action: manipulation;
-	vertical-align: middle;
-	white-space: nowrap;
-	margin: 1em;
-}
-.button.green {
-	background-color: #663399;
-}
-.button.red {
-	background-color: #9175A7;
-}
-.button.blue {
-	background-color: #ffffff;
-	color: #663399;
-	border: 2px solid #663399;
-}
-.button:hover {
-	filter: brightness(0.9);
-}
-.button:focus:not(:focus-visible):not(.focus-visible) {
-	box-shadow: none;
-	outline: none;
-}
-.button:focus {
-	box-shadow: rgba(102, 51, 153, .35) 0 0 0 3px;
-	outline: none;
-}
-.button:disabled {
-	opacity: .5;
-	border-color: rgba(102, 51, 153, .1);
-	color: rgba(255, 255, 255, .8);
-	cursor: default;
-}
-.button:active {
-	background-color: #52297a;
-	box-shadow: rgba(102, 51, 153, .2) 0 1px 0 inset;
-}
-
-.translations {
-	margin-bottom: 2rem;
-}
-.translations>ul>li {
-	display: inline-block;
-	margin-right: 1rem;
-}
-.lang {
-	padding-left: .2rem;
-}
-.qtitle {
-	text-decoration: underline 2px solid;
-}
 .progress {
 	position: fixed;
 	left: 0;
 	bottom: 0;
 	height: 1rem;
 }
+
 .arrow {
 	position: absolute;
 	transform: translate(-50%, -150%);
@@ -688,10 +444,35 @@ strong {
 	bottom: -4px;
 	left: -2px;
 }
+
 canvas {
 	border: 1px solid #663399;
 }
+
 .unanswered {
 	background-color: rgba(145, 117, 167, 0.15);
+}
+
+@media only screen and (max-width: 600px) {
+	.selections {
+		flex-direction: column;
+	}
+	.selections input {
+		margin-left: 1rem;
+	}
+	.selections > p {
+		flex-direction: row;
+		text-align: center;
+	}
+	.arrow {
+		transform: translate(-50%, -80%);
+	}
+	.dot {
+		transform: translate(-50%, -130%);
+		font-size: 1rem;
+	}
+	.gg-arrow-long-up-c {
+		transform: scale(1, 0.8);
+	}
 }
 </style>
