@@ -329,12 +329,12 @@ export default {
 	flex: 1;
 	display: flex;
 	flex-direction: column-reverse;
+	align-items: center;
 	text-align: center;
 	border: 1px solid rgba(145, 117, 167, 0.5);
 	border-radius: 0.5em;
 	margin: 0.2em;
-	padding-top: 0.2em;
-	padding-bottom: 0.2em;
+	padding: 0.4em 0.2em;
 	justify-content: space-between;
 }
 
@@ -364,6 +364,7 @@ export default {
 }
 .selections > p > input {
 	cursor: pointer;
+	margin: 0.4em 0 0 0;
 }
 
 .submit {
@@ -457,12 +458,13 @@ canvas {
 	.selections {
 		flex-direction: column;
 	}
-	.selections input {
-		margin-left: 1rem;
-	}
 	.selections > p {
 		flex-direction: row;
+		align-items: center;
 		text-align: center;
+	}
+	.selections > p > input {
+		margin: 0 0 0 1rem;
 	}
 	.arrow {
 		transform: translate(-50%, -80%);
